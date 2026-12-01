@@ -1,0 +1,3 @@
+{"id":"op-teste","versao":"1.0.0","dhFatoGerador":"2027-03-15T12:00:00-03:00","municipio":4314902,"uf":"RS","tpDoc":55,
+ "itens":[{"numero":1,"ncm":"10063021","cst":"000","cClassTrib":"000001","baseCalculo":820.00,
+           "aliquotasNominais":{"cbs":8.8,"ibsEstadual":0.05,"ibsMunicipal":0.05}}]}

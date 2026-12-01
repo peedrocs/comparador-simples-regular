@@ -1,0 +1,14 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: comparador-simples-regular
+
+calculadoras:
+  regime-regular:
+    url: http://localhost:8080/api
+  simples-nacional:
+    url: http://localhost:8082/api
+  timeout-conexao: 3s
+  timeout-leitura: 30s

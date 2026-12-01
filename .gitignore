@@ -1,0 +1,51 @@
+# --- Maven / build ---
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+HELP.md
+
+# --- Logs e dumps da JVM ---
+*.log
+logs/
+hs_err_pid*
+replay_pid*
+
+# --- Configuração local e segredos ---
+.env
+.env.*
+application-local.yml
+application-local.properties
+
+# --- IntelliJ IDEA ---
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# --- Eclipse / Spring Tools Suite ---
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+bin/
+
+# --- NetBeans ---
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+
+# --- VS Code ---
+.vscode/
+
+# --- Sistema operacional ---
+.DS_Store
+Thumbs.db
+desktop.ini

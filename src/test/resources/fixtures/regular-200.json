@@ -1,0 +1,23 @@
+{
+  "objetos": [
+    {
+      "nObj": 1,
+      "estadoItem": "CALCULO_SIMULADO",
+      "tribCalc": { "IBSCBS": { "CST": "000", "cClassTrib": "000001",
+        "gIBSCBS": {
+          "vBC": "820.00",
+          "gIBSUF":  { "pIBSUF": "0.05", "vIBSUF": "0.41" },
+          "gIBSMun": { "pIBSMun": "0.05", "vIBSMun": "0.41" },
+          "vIBS": "0.82",
+          "gCBS":    { "pCBS": "8.80", "vCBS": "72.16" }
+        },
+        "memoriaCalculo": { "cbs": "memória CBS", "ibsUF": "memória IBS UF", "ibsMun": "memória IBS Mun" }
+      } }
+    }
+  ],
+  "total": { "tribCalc": {
+    "IBSCBSTot": { "vBCIBSCBS": "820.00",
+      "gIBS": { "gIBSUF": { "vIBSUF": "0.41" }, "gIBSMun": { "vIBSMun": "0.41" }, "vIBS": "0.82" },
+      "gCBS": { "vCBS": "72.16" } }
+  } }
+}

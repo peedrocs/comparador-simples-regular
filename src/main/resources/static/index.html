@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparador CBS/IBS — Simples Nacional × Regime Regular</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <h1>Comparador CBS/IBS</h1>
+  <p>Simples Nacional × Regime Regular, calculados pelas calculadoras da Receita Federal</p>
+</header>
+
+<main>
+  <form id="form" novalidate>
+    <section class="bloco">
+      <h2>Operação</h2>
+      <div class="grade">
+        <label>Data do fato gerador
+          <input type="date" name="data" min="2027-01-01" required>
+          <small>A partir de 01/01/2027</small>
+        </label>
+        <label>Documento
+          <select name="tpDoc" required>
+            <option value="55">55 — NF-e</option>
+            <option value="65">65 — NFC-e</option>
+          </select>
+        </label>
+        <label>CRT
+          <select name="crt" required>
+            <option value="1">1 — Simples Nacional</option>
+            <option value="2">2 — Excesso de sublimite</option>
+          </select>
+        </label>
+        <label>UF
+          <select name="uf" required></select>
+        </label>
+        <label>Município (código IBGE)
+          <input name="municipio" inputmode="numeric" maxlength="7" placeholder="4314902" required>
+        </label>
+      </div>
+    </section>
+
+    <section class="bloco">
+      <h2>Alíquotas</h2>
+      <div class="duas-colunas">
+        <fieldset class="lado-regular">
+          <legend>Regime regular — alíquotas nominais (%)</legend>
+          <p class="nota">Obrigatórias a partir de 2027 (não há alíquotas de referência cadastradas). Valem para todos os itens.</p>
+          <div class="grade">
+            <label>CBS <input name="aliqCbs" inputmode="decimal" placeholder="ex.: 8,8" required></label>
+            <label>IBS estadual <input name="aliqIbsUf" inputmode="decimal" placeholder="ex.: 0,05" required></label>
+            <label>IBS municipal <input name="aliqIbsMun" inputmode="decimal" placeholder="ex.: 0,05" required></label>
+          </div>
+        </fieldset>
+        <fieldset class="lado-simples">
+          <legend>Simples Nacional — alíquotas efetivas do contribuinte (%)</legend>
+          <p class="nota">Dependem da faixa de receita do contribuinte no período. Preencha os anexos usados pelas
+            atividades dos itens; a calculadora escolhe o anexo de cada item pelo cAtivSN e pelo fator r.</p>
+          <label class="fator-r">Fator r
+            <select name="fatorR">
+              <option value="">Não se aplica / não informado</option>
+              <option value="true">Igual ou superior a 28%</option>
+              <option value="false">Inferior a 28%</option>
+            </select>
+          </label>
+          <table class="anexos">
+            <thead><tr><th>Anexo</th><th>pCBSSN</th><th>pIBSSN</th></tr></thead>
+            <tbody id="anexos"></tbody>
+          </table>
+          <details>
+            <summary>Anexos III a V: par sem redistribuição do ISS</summary>
+            <p class="nota">Usado quando o ISS não entra no cálculo do Simples (ex.: ISS retido). Opcional.</p>
+            <table class="anexos">
+              <thead><tr><th>Anexo</th><th>pCBSSN</th><th>pIBSSN</th></tr></thead>
+              <tbody id="anexos-sem-iss"></tbody>
+            </table>
+          </details>
+        </fieldset>
+      </div>
+    </section>
+
+    <section class="bloco">
+      <div class="cabecalho-bloco">
+        <h2>Itens</h2>
+        <span id="estado-atividades" class="nota"></span>
+      </div>
+      <div id="itens"></div>
+      <button type="button" id="adicionar-item" class="secundario">+ Adicionar item</button>
+    </section>
+
+    <div id="erros-form" class="erro-caixa" hidden></div>
+
+    <div class="acoes">
+      <button type="submit" id="comparar">Comparar</button>
+    </div>
+  </form>
+
+  <section id="resultado" hidden></section>
+</main>
+
+<template id="tpl-item">
+  <fieldset class="item">
+    <legend>Item <span class="num"></span></legend>
+    <button type="button" class="remover" title="Remover item">Remover</button>
+    <div class="grade">
+      <label>Tipo
+        <select data-f="tipoCodigo">
+          <option value="ncm">Bem (NCM)</option>
+          <option value="nbs">Serviço (NBS)</option>
+        </select>
+      </label>
+      <label><span data-rotulo-codigo>NCM</span>
+        <input data-f="codigo" inputmode="numeric" maxlength="9" required>
+      </label>
+      <label>cClassTrib <input data-f="cClassTrib" inputmode="numeric" maxlength="6" placeholder="000001" required></label>
+      <label>CST (regular) <input data-f="cst" inputmode="numeric" maxlength="3" placeholder="000" required></label>
+      <label class="largo">Atividade do Simples (cAtivSN)
+        <select data-f="cAtivSN" required><option value="">Informe a data para carregar</option></select>
+        <small data-anexo-item></small>
+      </label>
+    </div>
+    <div class="grade valores">
+      <label>vProd <input data-f="vProd" inputmode="decimal" placeholder="0,00" required></label>
+      <label>vFrete <input data-f="vFrete" inputmode="decimal" placeholder="0,00"></label>
+      <label>vSeg <input data-f="vSeg" inputmode="decimal" placeholder="0,00"></label>
+      <label>vOutro <input data-f="vOutro" inputmode="decimal" placeholder="0,00"></label>
+      <label>vDesc <input data-f="vDesc" inputmode="decimal" placeholder="0,00"></label>
+      <label>vICMS <input data-f="vICMS" inputmode="decimal" placeholder="0,00"></label>
+      <label>vFCP <input data-f="vFCP" inputmode="decimal" placeholder="0,00"></label>
+    </div>
+    <details>
+      <summary>Outros componentes da base</summary>
+      <div class="grade valores">
+        <label>vICMSUFDest <input data-f="vICMSUFDest" inputmode="decimal" placeholder="0,00"></label>
+        <label>vFCPUFDest <input data-f="vFCPUFDest" inputmode="decimal" placeholder="0,00"></label>
+        <label>vICMSMono <input data-f="vICMSMono" inputmode="decimal" placeholder="0,00"></label>
+        <label>vII <input data-f="vII" inputmode="decimal" placeholder="0,00"></label>
+      </div>
+    </details>
+  </fieldset>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
