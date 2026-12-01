@@ -64,10 +64,11 @@ function percentual(texto) {
   return f === null ? '—' : f + '%';
 }
 
-function diferenca(texto) {
+/** Diferença Simples − Regular. {@code colorir}: verde quando o Simples paga menos, vermelho quando paga mais. */
+function diferenca(texto, colorir = true) {
   if (texto === null || texto === undefined) return el('span', { class: 'vazio' }, '—');
   const zero = /^-?0(\.0+)?$/.test(texto);
-  const cls = zero ? 'dif-zero' : texto.startsWith('-') ? 'dif-menor' : 'dif-maior';
+  const cls = zero || !colorir ? 'dif-zero' : texto.startsWith('-') ? 'dif-menor' : 'dif-maior';
   return el('span', { class: cls }, zero ? moeda('0') : (texto.startsWith('-') ? '' : '+') + moeda(texto));
 }
 
@@ -198,8 +199,12 @@ function lerFormulario() {
       ibsMun: dec(form.aliqIbsMun.value, 'Alíquota nominal IBS municipal', true),
     },
     aliquotasSimples: lerAliquotasSimples(dec),
+    creditosEntrada: null,
     itens: [],
   };
+  const creditoCbs = dec(form.creditoCbs.value, 'Créditos de CBS', false);
+  const creditoIbs = dec(form.creditoIbs.value, 'Créditos de IBS', false);
+  if (creditoCbs !== null || creditoIbs !== null) corpo.creditosEntrada = { cbs: creditoCbs, ibs: creditoIbs };
 
   [...listaItens.children].forEach((no, i) => {
     const f = nome => no.querySelector(`[data-f=${nome}]`).value;
@@ -318,26 +323,54 @@ function listaErros(erros) {
     e.ponteiro && el('div', { class: 'nota' }, 'Campo: ', el('code', {}, e.ponteiro)))));
 }
 
+const NOME_REGIME = { SIMPLES: 'Simples Nacional', REGULAR: 'regime regular' };
+
 function blocoConclusao(c) {
   if (!c) return null;
-  if (c.maisBarato === 'EMPATE') {
-    return el('div', { class: 'conclusao' }, 'Nesta operação, CBS + IBS dão o mesmo valor nos dois regimes.');
-  }
-  return el('div', { class: `conclusao ${c.maisBarato === 'SIMPLES' ? 'simples' : 'regular'}` },
-    'Nesta operação, o ', el('strong', {}, c.maisBarato === 'SIMPLES' ? 'Simples Nacional' : 'regime regular'),
-    ' sai ', el('strong', {}, moeda(c.diferenca)), ' mais barato em CBS + IBS.');
+  const principal = c.maisBarato === 'EMPATE'
+    ? el('p', {}, 'Nesta operação, o CBS + IBS líquido é igual nos dois regimes.')
+    : el('p', {}, 'Nesta operação, o ', el('strong', {}, NOME_REGIME[c.maisBarato]), ' sai ',
+      el('strong', {}, moeda(c.diferenca)), ' mais barato em CBS + IBS líquido.');
+  const creditos = c.creditosInformados
+    ? el('p', { class: 'nota' }, 'Já considera os créditos das compras informados, que só abatem no regime regular.')
+    : el('p', { class: 'nota' }, 'Sem créditos das compras informados: o regime regular aparece pelo débito bruto. ',
+      'Informe os créditos para uma comparação mais realista.');
+  const cliente = c.maisCreditoCliente === 'EMPATE'
+    ? el('p', {}, 'Para um cliente do regime regular, as duas notas geram o mesmo crédito.')
+    : el('p', {}, 'Para um cliente do regime regular, a nota do ', el('strong', {}, NOME_REGIME[c.maisCreditoCliente]),
+      ' gera ', el('strong', {}, moeda(c.diferencaCreditoCliente)), ' a mais de crédito de CBS + IBS.');
+  const cls = c.maisBarato === 'SIMPLES' ? 'simples' : c.maisBarato === 'REGULAR' ? 'regular' : '';
+  return el('div', { class: `conclusao ${cls}` }, principal, creditos, cliente);
 }
 
+const SECOES = {
+  DEBITO: 'Tributos da operação',
+  LIQUIDO: 'Depois dos créditos das compras',
+  CLIENTE: 'Para o cliente',
+  DETALHE: 'Detalhes',
+};
+
 function tabelaResumo(linhas) {
+  const corpo = el('tbody', {});
+  let secaoAtual = null;
+  linhas.forEach(l => {
+    if (l.secao !== secaoAtual) {
+      secaoAtual = l.secao;
+      corpo.append(el('tr', { class: 'secao' }, el('th', { colspan: 4, scope: 'rowgroup' }, SECOES[l.secao] || l.secao)));
+    }
+    // Só faz sentido colorir (verde = Simples paga menos) nas linhas de imposto.
+    const colorir = (l.secao === 'DEBITO' || l.secao === 'LIQUIDO') && l.rotulo !== 'Base de cálculo';
+    corpo.append(el('tr', { class: l.principal ? 'principal' : null },
+      el('th', { scope: 'row' }, l.rotulo),
+      el('td', {}, celulaValor(l.regular)),
+      el('td', {}, celulaValor(l.simples)),
+      el('td', {}, diferenca(l.diferenca, colorir))));
+  });
   return el('table', { class: 'resumo' },
     el('thead', {}, el('tr', {},
       el('th', {}, ''), el('th', { class: 'col-regular' }, 'Regime regular'),
       el('th', { class: 'col-simples' }, 'Simples Nacional'), el('th', {}, 'Diferença (Simples − Regular)'))),
-    el('tbody', {}, linhas.map(l => el('tr', { class: l.principal ? 'principal' : null },
-      el('th', { scope: 'row' }, l.rotulo),
-      el('td', {}, celulaValor(l.regular)),
-      el('td', {}, celulaValor(l.simples)),
-      el('td', {}, diferenca(l.diferenca))))));
+    corpo);
 }
 
 function estadoBadge(lado) {
@@ -416,8 +449,11 @@ function renderizarResultado(r) {
     el('h3', {}, 'Por item'),
     el('div', { class: 'rolagem' }, tabelaItens(r.itens)),
     el('p', { class: 'rodape' },
-      'A comparação mostra o débito de CBS e IBS desta operação. Não considera o crédito do adquirente ',
-      'nem a apuração do período. Passe o mouse sobre um valor para ver o campo de origem na resposta da calculadora. ',
+      'Premissas: créditos das compras só abatem no regime regular; um cliente do regime regular se credita da ',
+      'CBS/IBS destacada na nota do regime regular e do valor devido pelo Simples na nota do Simples. ',
+      'A comparação cobre só CBS e IBS desta operação, não a apuração do período nem os demais tributos do Simples. ',
+      'Simulação educacional, não orientação tributária. ',
+      'Passe o mouse sobre um valor para ver o campo de origem na resposta da calculadora. ',
       `Operação ${r.id}.`));
   resultado.hidden = false;
   resultado.scrollIntoView({ behavior: 'smooth' });

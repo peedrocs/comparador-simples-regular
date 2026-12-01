@@ -12,6 +12,7 @@ import br.rtc.comparador.dto.entrada.AliquotasNominaisRequest;
 import br.rtc.comparador.dto.entrada.AliquotasSimplesRequest;
 import br.rtc.comparador.dto.entrada.ComparacaoRequest;
 import br.rtc.comparador.dto.entrada.ComponentesNotaRequest;
+import br.rtc.comparador.dto.entrada.CreditosEntradaRequest;
 import br.rtc.comparador.dto.entrada.ItemRequest;
 
 /**
@@ -36,9 +37,14 @@ public final class Dados {
     }
 
     public static ComparacaoRequest requisicao(ItemRequest... itens) {
+        return requisicao(null, itens);
+    }
+
+    public static ComparacaoRequest requisicao(CreditosEntradaRequest creditos, ItemRequest... itens) {
         return new ComparacaoRequest(LocalDate.of(2027, 3, 15), "55", "1", "RS", "4314902",
                 new AliquotasNominaisRequest(new BigDecimal("8.8"), new BigDecimal("0.05"), new BigDecimal("0.05")),
                 aliquotasSimples(),
+                creditos,
                 itens.length == 0 ? List.of(item()) : List.of(itens));
     }
 

@@ -70,7 +70,7 @@ public final class MontadorComparacao {
         JsonNode corpoRegular = CALCULADO.equals(situacaoRegular.estado()) ? regular.corpo() : null;
         JsonNode corpoSimples = CALCULADO.equals(situacaoSimples.estado()) ? simples.corpo() : null;
 
-        List<LinhaResumo> resumo = resumo(corpoRegular, corpoSimples);
+        List<LinhaResumo> resumo = resumo(req, corpoRegular, corpoSimples);
         List<ItemComparado> itens = itens(req, bases, corpoRegular, corpoSimples);
         List<String> avisos = avisos(req, bases, regular, corpoSimples);
 
@@ -80,7 +80,7 @@ public final class MontadorComparacao {
                         != entraNoTotal(i.simples(), ESTADOS_TOTAL_SIMPLES))
                 .map(ItemComparado::numero)
                 .toList();
-        Conclusao conclusao = soEmUmLado.isEmpty() ? conclusao(resumo, corpoRegular, corpoSimples) : null;
+        Conclusao conclusao = soEmUmLado.isEmpty() ? conclusao(req, resumo, corpoRegular, corpoSimples) : null;
         if (!soEmUmLado.isEmpty()) {
             avisos.add(0, "Os totais não são comparáveis: o(s) item(ns) " + soEmUmLado
                     + " foram calculados em só um dos regimes. Corrija esses itens para ver qual regime sai mais barato.");
@@ -129,7 +129,15 @@ public final class MontadorComparacao {
 
     // ---------------------------------------------------------------- resumo
 
-    private static List<LinhaResumo> resumo(JsonNode reg, JsonNode sn) {
+    static final String DEBITO = "DEBITO";
+    static final String LIQUIDO = "LIQUIDO";
+    static final String CLIENTE = "CLIENTE";
+    static final String DETALHE = "DETALHE";
+
+    static final String ROTULO_LIQUIDO = "CBS + IBS líquido";
+    static final String ROTULO_CREDITO_CLIENTE = "Crédito para o cliente (se ele for do regime regular)";
+
+    private static List<LinhaResumo> resumo(ComparacaoRequest req, JsonNode reg, JsonNode sn) {
         Valor regBase = valor(reg, TOT_REG + "/vBCIBSCBS");
         Valor regCbs = valor(reg, TOT_REG + "/gCBS/vCBS");
         Valor regIbs = valor(reg, TOT_REG + "/gIBS/vIBS");
@@ -137,39 +145,85 @@ public final class MontadorComparacao {
         Valor snCbs = valor(sn, "/total/vCBSSNtot");
         Valor snIbs = valor(sn, "/total/vIBSSNtot");
 
+        Valor regDebito = soma(regCbs, regIbs);
+        Valor snDebito = soma(snCbs, snIbs);
+
         List<LinhaResumo> linhas = new ArrayList<>();
-        linhas.add(linha("Base de cálculo", regBase, snBase, false));
-        linhas.add(linha("CBS", regCbs, snCbs, false));
-        linhas.add(linha("IBS", regIbs, snIbs, false));
-        linhas.add(linha("CBS + IBS", soma(regCbs, regIbs), soma(snCbs, snIbs), true));
-        linhas.add(linha("IBS estadual (UF)", valor(reg, TOT_REG + "/gIBS/gIBSUF/vIBSUF"), naoSeAplica(), false));
-        linhas.add(linha("IBS municipal", valor(reg, TOT_REG + "/gIBS/gIBSMun/vIBSMun"), naoSeAplica(), false));
-        linhas.add(linha("Receita bruta do Simples", naoSeAplica(), valor(sn, "/total/vRBSNtot"), false));
+        linhas.add(linha("Base de cálculo", regBase, snBase, false, DEBITO));
+        linhas.add(linha("CBS", regCbs, snCbs, false, DEBITO));
+        linhas.add(linha("IBS", regIbs, snIbs, false, DEBITO));
+        linhas.add(linha("CBS + IBS (débito)", regDebito, snDebito, false, DEBITO));
+
+        // Créditos das compras: só abatem no regime regular.
+        BigDecimal creditos = req.creditosEntrada() == null ? BigDecimal.ZERO : req.creditosEntrada().total();
+        Valor regCreditos = new Valor(reg == null ? null : creditos.negate().toPlainString(),
+                "informado no formulário (créditos de CBS/IBS das compras)");
+        Valor snCreditos = new Valor(null, "não se aplica: no Simples, a empresa não aproveita créditos das compras");
+        linhas.add(linha("Créditos das compras", regCreditos, snCreditos, false, LIQUIDO));
+        Valor regLiquido = new Valor(
+                regDebito.valor() == null ? null : new BigDecimal(regDebito.valor()).subtract(creditos).toPlainString(),
+                "CBS + IBS (débito) − créditos das compras");
+        Valor snLiquido = new Valor(snDebito.valor(), "CBS + IBS (débito); sem créditos das compras no Simples");
+        linhas.add(linha(ROTULO_LIQUIDO, regLiquido, snLiquido, true, LIQUIDO));
+
+        // Crédito que a nota gera para um cliente do regime regular.
+        linhas.add(linha(ROTULO_CREDITO_CLIENTE,
+                new Valor(regDebito.valor(), "CBS + IBS destacados na nota (regime regular)"),
+                new Valor(snDebito.valor(), "CBS + IBS devidos pelo Simples (vCBSSNtot + vIBSSNtot)"),
+                false, CLIENTE));
+
+        linhas.add(linha("IBS estadual (UF)", valor(reg, TOT_REG + "/gIBS/gIBSUF/vIBSUF"), naoSeAplica(), false,
+                DETALHE));
+        linhas.add(linha("IBS municipal", valor(reg, TOT_REG + "/gIBS/gIBSMun/vIBSMun"), naoSeAplica(), false,
+                DETALHE));
+        linhas.add(linha("Receita bruta do Simples", naoSeAplica(), valor(sn, "/total/vRBSNtot"), false, DETALHE));
 
         Valor cbsPend = valor(sn, "/total/vCBSSNtotPendSusp");
         Valor ibsPend = valor(sn, "/total/vIBSSNtotPendSusp");
         if (naoZero(cbsPend)) {
-            linhas.add(linha("CBS pendente/suspensa", naoSeAplica(), cbsPend, false));
+            linhas.add(linha("CBS pendente/suspensa", naoSeAplica(), cbsPend, false, DETALHE));
         }
         if (naoZero(ibsPend)) {
-            linhas.add(linha("IBS pendente/suspenso", naoSeAplica(), ibsPend, false));
+            linhas.add(linha("IBS pendente/suspenso", naoSeAplica(), ibsPend, false, DETALHE));
         }
         return linhas;
     }
 
-    private static Conclusao conclusao(List<LinhaResumo> resumo, JsonNode reg, JsonNode sn) {
+    private static Conclusao conclusao(ComparacaoRequest req, List<LinhaResumo> resumo, JsonNode reg,
+            JsonNode sn) {
         if (reg == null || sn == null) {
             return null;
         }
-        LinhaResumo total = resumo.stream().filter(LinhaResumo::principal).findFirst().orElseThrow();
-        if (total.regular().valor() == null || total.simples().valor() == null) {
+        LinhaResumo liquido = linhaPorRotulo(resumo, ROTULO_LIQUIDO);
+        LinhaResumo cliente = linhaPorRotulo(resumo, ROTULO_CREDITO_CLIENTE);
+        if (liquido.regular().valor() == null || liquido.simples().valor() == null) {
             return null;
         }
-        BigDecimal r = new BigDecimal(total.regular().valor());
-        BigDecimal s = new BigDecimal(total.simples().valor());
-        int cmp = s.compareTo(r);
-        String maisBarato = cmp < 0 ? "SIMPLES" : cmp > 0 ? "REGULAR" : "EMPATE";
-        return new Conclusao(maisBarato, s.subtract(r).abs().toPlainString());
+        BigDecimal r = new BigDecimal(liquido.regular().valor());
+        BigDecimal s = new BigDecimal(liquido.simples().valor());
+        // Imposto: menor é melhor. Crédito ao cliente: maior é melhor para ele.
+        String maisBarato = qualMenor(r, s);
+        BigDecimal cr = new BigDecimal(cliente.regular().valor());
+        BigDecimal cs = new BigDecimal(cliente.simples().valor());
+        String maisCredito = switch (qualMenor(cr, cs)) {
+            case "REGULAR" -> "SIMPLES";
+            case "SIMPLES" -> "REGULAR";
+            default -> "EMPATE";
+        };
+        boolean creditosInformados = req.creditosEntrada() != null
+                && req.creditosEntrada().total().signum() != 0;
+        return new Conclusao(maisBarato, s.subtract(r).abs().toPlainString(), creditosInformados,
+                maisCredito, cs.subtract(cr).abs().toPlainString());
+    }
+
+    /** REGULAR se o valor do regular é menor, SIMPLES se o do Simples é menor, EMPATE se iguais. */
+    private static String qualMenor(BigDecimal regular, BigDecimal simples) {
+        int cmp = simples.compareTo(regular);
+        return cmp < 0 ? "SIMPLES" : cmp > 0 ? "REGULAR" : "EMPATE";
+    }
+
+    private static LinhaResumo linhaPorRotulo(List<LinhaResumo> resumo, String rotulo) {
+        return resumo.stream().filter(l -> l.rotulo().equals(rotulo)).findFirst().orElseThrow();
     }
 
     // ---------------------------------------------------------------- itens
@@ -404,8 +458,9 @@ public final class MontadorComparacao {
         return new Valor(null, "não se aplica");
     }
 
-    private static LinhaResumo linha(String rotulo, Valor regular, Valor simples, boolean principal) {
-        return new LinhaResumo(rotulo, regular, simples, diferenca(regular, simples), principal);
+    private static LinhaResumo linha(String rotulo, Valor regular, Valor simples, boolean principal,
+            String secao) {
+        return new LinhaResumo(rotulo, regular, simples, diferenca(regular, simples), principal, secao);
     }
 
     /** Soma dos valores presentes; {@code null} se nenhum estiver presente. */

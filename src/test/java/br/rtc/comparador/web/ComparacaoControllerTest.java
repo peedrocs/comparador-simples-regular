@@ -37,6 +37,7 @@ class ComparacaoControllerTest {
               "data": "2027-03-15", "tpDoc": "55", "crt": "1", "uf": "RS", "municipio": "4314902",
               "aliquotasNominais": { "cbs": "8.8", "ibsUf": "0.05", "ibsMun": "0.05" },
               "aliquotasSimples": { "fatorR": null, "anexoI": { "pCBSSN": "1.1612", "pIBSSN": "0.0129" } },
+              "creditosEntrada": { "cbs": "62.00", "ibs": null },
               "itens": [ {
                 "ncm": "10063021", "nbs": null, "cClassTrib": "000001", "cst": "000", "cAtivSN": "01",
                 "componentes": { "vProd": "1000.00", "vICMS": "180.00" }
@@ -60,8 +61,9 @@ class ComparacaoControllerTest {
 
         mvc.perform(post("/api/comparacoes").contentType(MediaType.APPLICATION_JSON).content(CORPO))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.conclusao.maisBarato").value("SIMPLES"))
-                .andExpect(jsonPath("$.conclusao.diferenca").value("61.24"))
+                .andExpect(jsonPath("$.conclusao.maisBarato").value("REGULAR"))
+                .andExpect(jsonPath("$.conclusao.diferenca").value("0.76"))
+                .andExpect(jsonPath("$.conclusao.creditosInformados").value(true))
                 .andExpect(jsonPath("$.itens[0].cClassTrib").value("000001"));
 
         ArgumentCaptor<BaseUnificadaPayload> base = ArgumentCaptor.forClass(BaseUnificadaPayload.class);

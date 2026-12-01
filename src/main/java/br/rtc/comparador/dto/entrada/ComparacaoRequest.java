@@ -42,6 +42,10 @@ public record ComparacaoRequest(
         @Valid
         AliquotasSimplesRequest aliquotasSimples,
 
+        /** Opcional: sem créditos informados, o líquido do regime regular é igual ao débito. */
+        @Valid
+        CreditosEntradaRequest creditosEntrada,
+
         @NotEmpty(message = "informe ao menos um item")
         List<@NotNull @Valid ItemRequest> itens) {
 

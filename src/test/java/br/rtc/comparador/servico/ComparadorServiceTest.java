@@ -7,6 +7,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.springframework.web.client.RestClient;
 import br.rtc.comparador.Dados;
 import br.rtc.comparador.cliente.CalculadorasClient;
 import br.rtc.comparador.cliente.LeitorJson;
+import br.rtc.comparador.dto.entrada.CreditosEntradaRequest;
 import br.rtc.comparador.dto.saida.ComparacaoResponse;
 import br.rtc.comparador.dto.saida.ComparacaoResponse.LinhaResumo;
 
@@ -58,14 +60,18 @@ class ComparadorServiceTest {
         assertThat(base.simples().valor()).isEqualTo("1000.00");
         assertThat(base.diferenca()).isEqualTo("180.00");
 
-        LinhaResumo total = linha(r, "CBS + IBS");
+        LinhaResumo total = linha(r, "CBS + IBS (débito)");
         assertThat(total.regular().valor()).isEqualTo("72.98");
         assertThat(total.simples().valor()).isEqualTo("11.74");
         assertThat(total.diferenca()).isEqualTo("-61.24");
+        assertThat(linha(r, "CBS + IBS líquido").regular().valor()).isEqualTo("72.98");
         assertThat(linha(r, "CBS").regular().campo()).isEqualTo("total.tribCalc.IBSCBSTot.gCBS.vCBS");
 
         assertThat(r.conclusao().maisBarato()).isEqualTo("SIMPLES");
         assertThat(r.conclusao().diferenca()).isEqualTo("61.24");
+        assertThat(r.conclusao().creditosInformados()).isFalse();
+        assertThat(r.conclusao().maisCreditoCliente()).isEqualTo("REGULAR");
+        assertThat(r.conclusao().diferencaCreditoCliente()).isEqualTo("61.24");
 
         ComparacaoResponse.ItemComparado item = r.itens().get(0);
         assertThat(item.regular().estado()).isEqualTo("CALCULO_SIMULADO");
@@ -94,9 +100,10 @@ class ComparadorServiceTest {
 
         assertThat(r.regular().estado()).isEqualTo("INDISPONIVEL");
         assertThat(r.simples().estado()).isEqualTo("CALCULADO");
-        assertThat(linha(r, "CBS + IBS").regular().valor()).isNull();
-        assertThat(linha(r, "CBS + IBS").simples().valor()).isEqualTo("11.74");
-        assertThat(linha(r, "CBS + IBS").diferenca()).isNull();
+        assertThat(linha(r, "CBS + IBS (débito)").regular().valor()).isNull();
+        assertThat(linha(r, "CBS + IBS (débito)").simples().valor()).isEqualTo("11.74");
+        assertThat(linha(r, "CBS + IBS (débito)").diferenca()).isNull();
+        assertThat(linha(r, "Créditos das compras").regular().valor()).isNull();
         assertThat(r.conclusao()).isNull();
         assertThat(r.itens().get(0).regular()).isNull();
     }
@@ -114,7 +121,33 @@ class ComparadorServiceTest {
         assertThat(r.simples().status()).isEqualTo(422);
         assertThat(r.simples().erros()).singleElement()
                 .satisfies(e -> assertThat(e.codigo()).isEqualTo("VSN-015"));
-        assertThat(linha(r, "CBS + IBS").regular().valor()).isEqualTo("72.98");
+        assertThat(linha(r, "CBS + IBS (débito)").regular().valor()).isEqualTo("72.98");
+    }
+
+    @Test
+    void creditosDasComprasAbatemSoNoRegularEPodemInverterAConclusao() {
+        servidor.expect(requestTo(BASE)).andRespond(json("fixtures/base-200.json"));
+        servidor.expect(requestTo(REGULAR)).andRespond(json("fixtures/regular-200.json"));
+        servidor.expect(requestTo(SIMPLES)).andRespond(json("fixtures/simples-200.json"));
+
+        ComparacaoResponse r = service.comparar(Dados.requisicao(
+                new CreditosEntradaRequest(new BigDecimal("62.00"), null)));
+
+        assertThat(linha(r, "Créditos das compras").regular().valor()).isEqualTo("-62.00");
+        assertThat(linha(r, "Créditos das compras").simples().valor()).isNull();
+        LinhaResumo liquido = linha(r, "CBS + IBS líquido");
+        assertThat(liquido.principal()).isTrue();
+        assertThat(liquido.regular().valor()).isEqualTo("10.98");
+        assertThat(liquido.simples().valor()).isEqualTo("11.74");
+        assertThat(liquido.diferenca()).isEqualTo("0.76");
+
+        assertThat(r.conclusao().maisBarato()).isEqualTo("REGULAR");
+        assertThat(r.conclusao().diferenca()).isEqualTo("0.76");
+        assertThat(r.conclusao().creditosInformados()).isTrue();
+        // O crédito gerado ao cliente não depende dos créditos de compra do vendedor.
+        assertThat(r.conclusao().maisCreditoCliente()).isEqualTo("REGULAR");
+        assertThat(linha(r, "Crédito para o cliente (se ele for do regime regular)").diferenca())
+                .isEqualTo("-61.24");
     }
 
     @Test

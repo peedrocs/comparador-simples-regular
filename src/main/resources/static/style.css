@@ -199,3 +199,16 @@ table.anexos { width: auto; margin-bottom: 6px; }
 table.anexos th, table.anexos td { padding: 3px 6px; border-bottom: none; }
 table.anexos input { width: 110px; }
 [data-anexo-item] { color: var(--simples); }
+
+.opcional { font-size: .75rem; font-weight: 400; color: var(--suave); margin-left: 6px; }
+table.resumo tr.secao th {
+  text-align: left;
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  color: var(--acento);
+  padding-top: 14px;
+  border-bottom: 1px solid var(--cinza);
+}
+.conclusao p { margin: 0 0 6px; }
+.conclusao p:last-child { margin-bottom: 0; }

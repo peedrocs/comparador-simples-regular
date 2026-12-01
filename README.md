@@ -15,7 +15,9 @@ Para isso, o comparador chama duas calculadoras oficiais da Receita Federal, que
 O resultado mostra:
 
 - totais lado a lado (base, CBS, IBS e CBS + IBS) e a diferença entre os regimes;
-- qual regime sai mais barato nesta operação, quando os dois calcularam os mesmos itens;
+- o **CBS + IBS líquido**, depois de abater os créditos das compras informados pelo usuário. Esses créditos só abatem no regime regular; no Simples, a empresa não os aproveita;
+- o **crédito gerado para o cliente**, se ele for do regime regular. Na nota do regime regular, o cliente se credita da CBS/IBS destacada; na nota do Simples, só do valor devido pelo Simples;
+- qual regime sai mais barato nesta operação, pelo valor líquido, quando os dois calcularam os mesmos itens;
 - o detalhe de cada item: estado, alíquota aplicada, memória de cálculo e erros devolvidos pelas calculadoras;
 - os avisos das APIs. Passando o mouse sobre um valor, aparece o campo de origem na resposta da calculadora.
 
@@ -26,7 +28,8 @@ Se uma das calculadoras estiver fora do ar ou rejeitar a operação, o comparado
 - só operações a partir de 01/01/2027;
 - só NF-e (55) e NFC-e (65);
 - Imposto Seletivo não é tratado;
-- só o débito da operação é comparado; créditos de compras e o crédito gerado para o cliente ficam de fora.
+- os créditos das compras são um valor único informado pelo usuário, não calculados nota a nota;
+- só CBS e IBS desta operação entram na comparação; ficam de fora a apuração do período e os demais tributos do Simples.
 
 ## Tecnologias
 
@@ -111,7 +114,10 @@ Resultado esperado:
 | Base | R$ 820,00 | R$ 1.000,00 |
 | CBS | R$ 72,16 | R$ 11,61 |
 | IBS | R$ 0,82 | R$ 0,13 |
-| CBS + IBS | R$ 72,98 | R$ 11,74 |
+| CBS + IBS (débito) | R$ 72,98 | R$ 11,74 |
+| Crédito para o cliente | R$ 72,98 | R$ 11,74 |
+
+Sem créditos das compras, o Simples sai R$ 61,24 mais barato. Informando R$ 62,00 de créditos de CBS, o líquido do regime regular cai para R$ 10,98, e o regime regular passa a sair R$ 0,76 mais barato.
 
 As alíquotas acima são apenas para demonstração. Não são as alíquotas vigentes de nenhum contribuinte.
 

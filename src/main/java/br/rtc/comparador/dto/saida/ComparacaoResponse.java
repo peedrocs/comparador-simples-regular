@@ -32,15 +32,25 @@ public record ComparacaoResponse(
     public record Erro(String codigo, String titulo, String detalhe, String ponteiro) {
     }
 
-    /** Linha do resumo. {@code diferenca} = Simples − Regular, quando os dois existem. */
-    public record LinhaResumo(String rotulo, Valor regular, Valor simples, String diferenca, boolean principal) {
+    /**
+     * Linha do resumo. {@code diferenca} = Simples − Regular, quando os dois existem.
+     *
+     * @param secao DEBITO (tributos da operação), LIQUIDO (débito − créditos das compras),
+     *              CLIENTE (crédito gerado para o adquirente) ou DETALHE
+     */
+    public record LinhaResumo(String rotulo, Valor regular, Valor simples, String diferenca, boolean principal,
+            String secao) {
     }
 
     /**
-     * @param maisBarato REGULAR, SIMPLES ou EMPATE
-     * @param diferenca  diferença absoluta no total CBS + IBS
+     * @param maisBarato              REGULAR, SIMPLES ou EMPATE, pelo CBS + IBS líquido
+     * @param diferenca               diferença absoluta no CBS + IBS líquido
+     * @param creditosInformados      se o usuário informou créditos das compras
+     * @param maisCreditoCliente      REGULAR, SIMPLES ou EMPATE: qual nota gera mais crédito ao cliente
+     * @param diferencaCreditoCliente diferença absoluta no crédito gerado ao cliente
      */
-    public record Conclusao(String maisBarato, String diferenca) {
+    public record Conclusao(String maisBarato, String diferenca, boolean creditosInformados,
+            String maisCreditoCliente, String diferencaCreditoCliente) {
     }
 
     public record ItemComparado(

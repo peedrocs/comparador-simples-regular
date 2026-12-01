@@ -88,6 +88,10 @@ Erros globais das duas APIs vêm em problem+json, com `title`, `detail` e `error
 - **Imposto Seletivo fica fora** desta versão. A `baseSN` da base unificada inclui o `vIS`, mas o Simples exige `baseCalculo` sem IS. Isso precisa ser resolvido antes de suportar IS.
 - Se uma API falhar (indisponível, 4xx ou 5xx), o lado dela mostra o erro e o outro lado continua aparecendo. Nunca invente valores.
 - Os totais vêm das calculadoras. O comparador só soma CBS + IBS e calcula a diferença Simples − Regular.
+- **Créditos:**
+  - `creditosEntrada {cbs, ibs}` é opcional, em reais, e vale para a operação toda. Os créditos abatem só no regime regular. A conclusão usa o **CBS + IBS líquido** (débito − créditos).
+  - A linha "Crédito para o cliente" mostra o débito de cada lado: na nota do regular, o cliente se credita da CBS/IBS destacada; na nota do Simples, do valor devido pelo Simples. Nessa linha, mais é melhor para o cliente, então a diferença não é colorida.
+  - As linhas do resumo têm `secao`: `DEBITO`, `LIQUIDO`, `CLIENTE` ou `DETALHE`.
 - **Só há conclusão (qual regime é mais barato) quando os dois lados calcularam os mesmos itens.** No regular, entram nos totais os itens `CALCULADO`/`CALCULO_SIMULADO`; no Simples, só os `CALCULADO`. Se um item entra num total e não no outro, os totais não são comparáveis: a conclusão fica nula e aparece um aviso.
 - Todo valor exibido leva o campo de origem (`Valor.campo`), que aparece como tooltip na tela.
 
