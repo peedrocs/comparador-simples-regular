@@ -39,7 +39,48 @@ Se uma das calculadoras estiver fora do ar ou rejeitar a operação, o comparado
 
 O código das calculadoras **não** faz parte deste repositório. O comparador só conversa com elas por HTTP.
 
-## Como rodar as calculadoras da Receita
+## Jeito mais rápido: Docker Compose
+
+Com o [Docker](https://www.docker.com/) instalado, um comando sobe as três aplicações:
+
+```bash
+docker compose up --build
+```
+
+Abra http://localhost:8090 quando o log mostrar o comparador no ar.
+
+O que acontece:
+
+- As imagens das calculadoras são construídas a partir dos **repositórios oficiais no GitHub** (`docker/calculadora-receita.Dockerfile`). O build clona o projeto, gera o banco SQLite e empacota o jar com Java 25. O banco das duas calculadoras é gerado com os scripts do repositório do regime regular, como orienta o README do Simples. A primeira vez leva alguns minutos e precisa de internet.
+- O comparador só sobe depois que as duas calculadoras respondem no health check.
+- Dentro da rede do Docker, o comparador acessa as calculadoras pelo nome do serviço (`regime-regular`, `simples-nacional`).
+
+Comandos úteis:
+
+```bash
+docker compose up -d            # sobe em segundo plano
+docker compose logs -f comparador
+docker compose down             # para tudo
+docker compose build --no-cache regime-regular   # reconstrói com a versão mais nova do repositório oficial
+```
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `COMPARADOR_PORTA` | 8090 | porta do comparador no seu computador |
+| `REGIME_REGULAR_PORTA` | 8080 | porta da calculadora do regime regular |
+| `SIMPLES_NACIONAL_PORTA` | 8082 | porta da calculadora do Simples |
+| `REGIME_REGULAR_REF` | main | branch ou tag do repositório oficial do regime regular (também usada para gerar o banco) |
+| `SIMPLES_NACIONAL_REF` | main | branch ou tag do repositório oficial do Simples |
+
+Exemplo: se as calculadoras já estão rodando fora do Docker nas portas 8080 e 8082, troque as portas:
+
+```bash
+REGIME_REGULAR_PORTA=18080 SIMPLES_NACIONAL_PORTA=18082 docker compose up
+```
+
+No PowerShell, defina as variáveis antes (`$env:REGIME_REGULAR_PORTA=18080`) ou coloque-as num arquivo `.env` ao lado do `docker-compose.yml`.
+
+## Como rodar as calculadoras da Receita (sem Docker)
 
 São dois projetos oficiais da Receita Federal (licença MIT), cada um rodando numa porta:
 
@@ -68,7 +109,7 @@ Para conferir se estão no ar, abra o Swagger de cada uma:
 - Regime regular: http://localhost:8080/api/swagger-ui.html
 - Simples Nacional: http://localhost:8082/api/swagger-ui.html
 
-## Como rodar o comparador
+## Como rodar o comparador (sem Docker)
 
 Requisitos: Java 21 ou superior. O Maven não precisa ser instalado: o Maven Wrapper baixa a versão certa na primeira execução.
 

@@ -20,6 +20,15 @@ Comparador CBS/IBS: recebe os dados de **uma operação de uma empresa do Simple
 
 O comparador usa a porta 8090. A 8080 e a 8082 são das calculadoras.
 
+### Docker
+
+- `docker compose up --build` sobe as três aplicações. As portas podem ser trocadas com `COMPARADOR_PORTA`, `REGIME_REGULAR_PORTA` e `SIMPLES_NACIONAL_PORTA`.
+- `docker/calculadora-receita.Dockerfile` serve às duas calculadoras: clona o repositório **oficial** (build args `REPO_URL` e `GIT_REF`), gera o banco com `flyway:migrate` **sempre a partir do repositório do regime regular** (`BANCO_REPO_URL`/`BANCO_GIT_REF`; o do Simples não tem a pasta `flyway/` nem o plugin), empacota com `-DskipTests` e executa com o perfil `offline` a partir de `/app`.
+- O build das calculadoras usa a imagem `maven:3.9-eclipse-temurin-25` (já traz git) e `mvn`, não `./mvnw`: o `maven-wrapper.jar` não é versionado nos repositórios oficiais, e a imagem do JDK não tem curl/wget para o `mvnw` baixá-lo. Assim nada é instalado com apt.
+- O health check bate no Actuator (`/health` nas portas 9101 e 9103) usando bash `/dev/tcp`, porque a imagem JRE não tem curl.
+- O `Dockerfile` da raiz é o do comparador (Java 21). As URLs das calculadoras vêm por variável de ambiente: `CALCULADORAS_REGIMEREGULAR_URL` e `CALCULADORAS_SIMPLESNACIONAL_URL`.
+- O `mvnw` precisa de fim de linha LF (`.gitattributes`); com CRLF ele quebra no Linux.
+
 ## Estrutura (`br.rtc.comparador`)
 
 - `web`: `ComparacaoController` (`POST /api/comparacoes` e `GET /api/atividades`, que é um proxy do catálogo do Simples) e `TratadorErros` (400/502 em problem+json, com `erros[{campo, mensagem}]`)

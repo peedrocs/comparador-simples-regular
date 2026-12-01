@@ -1,0 +1,66 @@
+# Sobe as três aplicações: as duas calculadoras da Receita (construídas a partir dos
+# repositórios oficiais no GitHub) e o comparador.
+#
+#   docker compose up --build        primeira vez (o build das calculadoras leva alguns minutos)
+#   docker compose up -d             depois, em segundo plano
+#   docker compose down              para tudo
+#
+# Portas no computador (podem ser trocadas por variáveis, ex.: COMPARADOR_PORTA=9090):
+#   8090 comparador · 8080 regime regular · 8082 Simples Nacional
+
+name: comparador-cbs-ibs
+
+x-healthcheck-calculadora: &healthcheck-calculadora
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 30s
+
+services:
+  regime-regular:
+    build:
+      context: ./docker
+      dockerfile: calculadora-receita.Dockerfile
+      args:
+        REPO_URL: https://github.com/ReceitaFederal/calculadora-rtc-regime-regular.git
+        GIT_REF: ${REGIME_REGULAR_REF:-main}
+        BANCO_GIT_REF: ${REGIME_REGULAR_REF:-main}
+    image: calculadora-rtc-regime-regular:local
+    ports:
+      - "${REGIME_REGULAR_PORTA:-8080}:8080"
+    healthcheck:
+      # Actuator na porta de gerenciamento 9101. A imagem não tem curl: HTTP direto pelo bash.
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/9101 && printf "GET /health HTTP/1.0\r\n\r\n" >&3 && grep -q UP <&3']
+      <<: *healthcheck-calculadora
+
+  simples-nacional:
+    build:
+      context: ./docker
+      dockerfile: calculadora-receita.Dockerfile
+      args:
+        REPO_URL: https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional.git
+        GIT_REF: ${SIMPLES_NACIONAL_REF:-main}
+        # O Simples não tem os scripts do banco: eles vêm do repositório do regime regular.
+        BANCO_GIT_REF: ${REGIME_REGULAR_REF:-main}
+    image: calculadora-rtc-simples-nacional:local
+    ports:
+      - "${SIMPLES_NACIONAL_PORTA:-8082}:8082"
+    healthcheck:
+      # Actuator na porta de gerenciamento 9103.
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/9103 && printf "GET /health HTTP/1.0\r\n\r\n" >&3 && grep -q UP <&3']
+      <<: *healthcheck-calculadora
+
+  comparador:
+    build: .
+    image: comparador-simples-regular:local
+    ports:
+      - "${COMPARADOR_PORTA:-8090}:8090"
+    environment:
+      # Dentro da rede do compose, cada calculadora é acessada pelo nome do serviço.
+      CALCULADORAS_REGIMEREGULAR_URL: http://regime-regular:8080/api
+      CALCULADORAS_SIMPLESNACIONAL_URL: http://simples-nacional:8082/api
+    depends_on:
+      regime-regular:
+        condition: service_healthy
+      simples-nacional:
+        condition: service_healthy

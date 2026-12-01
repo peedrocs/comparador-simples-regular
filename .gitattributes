@@ -1,0 +1,9 @@
+# Normaliza fins de linha. Scripts que rodam no Linux (inclusive dentro do Docker) precisam de LF.
+* text=auto
+mvnw text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+
+*.jar binary
